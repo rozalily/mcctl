@@ -20,4 +20,9 @@ jobs:
       - name: Check shell syntax
         run: bash -n mcctl bootstrap.sh install.sh dashboard/run completions/mcctl.bash minecraft-console minecraft-launch minecraft-stop minecraft-supervisor
       - name: Check systemd units
-        run: systemd-analyze verify minecraft@.service mcctl-schedule@.service mcctl-schedule@.timer
+        run: |
+          sudo install -d /usr/local/libexec/mcctl
+          sudo install -m 0755 /usr/bin/true /usr/local/libexec/minecraft-supervisor
+          sudo install -m 0755 /usr/bin/true /usr/local/libexec/minecraft-stop
+          sudo install -m 0755 /usr/bin/true /usr/local/libexec/mcctl/node
+          systemd-analyze verify minecraft@.service mcctl-schedule@.service mcctl-schedule@.timer
