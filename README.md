@@ -17,6 +17,7 @@ may change before a 1.0 release.
 - Adopts existing modpacks and custom launchers into managed instances.
 - Runs each server through a generic systemd/tmux service with console access,
 	health checks, and operational status.
+- Keeps servers online only during configured weekly windows.
 - Adds an optional per-instance Minecraft–Discord chat bridge.
 - Offers an optional read-only status dashboard with activity and player views.
 
@@ -100,6 +101,42 @@ For a modpack or custom launcher, create an empty draft, place its files under
 ```bash
 mcctl create fabric-test
 mcctl adopt fabric-test --launch ./start.sh --port 25566 --memory 4G
+```
+
+### Weekly Schedules
+
+Schedules use the host's local timezone and reconcile at boot and approximately
+once per minute. A weekend-only server starts at Saturday 00:00 and stops at
+Monday 00:00:
+
+```bash
+mcctl schedule fabric-test --weekends
+mcctl schedule fabric-test
+```
+
+For custom hours, repeat `--window` as needed. Windows may cross midnight or the
+end of the week:
+
+```bash
+mcctl schedule fabric-test \
+	--window 'Fri 18:00-Mon 00:00' \
+	--window 'Wed 18:00-Wed 22:00'
+```
+
+Configuring or enabling a schedule immediately reconciles the server, so it may
+start or gracefully stop at once. While enabled, the schedule also corrects
+manual starts or stops within a minute. mcctl disables the instance's ordinary
+boot start and remembers whether it was enabled beforehand.
+
+```bash
+# Pause enforcement but retain the windows and restore the old boot setting
+mcctl schedule fabric-test --disable
+
+# Re-enable the retained schedule
+mcctl schedule fabric-test --enable
+
+# Disable enforcement and delete the windows
+mcctl schedule fabric-test --clear
 ```
 
 ### Discord Chat Bridge

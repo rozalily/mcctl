@@ -1,4 +1,4 @@
-_mcctl_commands="create adopt resolve doctor bridge list eula enable disable start stop restart status console help"
+_mcctl_commands="create adopt resolve doctor bridge schedule list eula enable disable start stop restart status console help"
 _mcctl_specs="latest-vanilla latest-fabric latest-forge latest-neoforge"
 
 _mcctl_instances() {
@@ -42,10 +42,10 @@ _mcctl_positionals() {
             continue
         fi
         case $word in
-            --spec|--port|--memory|--java|--launch|--arg|--channel|--token-file|--command-style)
+            --spec|--port|--memory|--java|--launch|--arg|--channel|--token-file|--command-style|--window)
                 skip=true
                 ;;
-            --spec=*|--port=*|--memory=*|--java=*|--launch=*|--arg=*|--channel=*|--token-file=*|--command-style=*|--*)
+            --spec=*|--port=*|--memory=*|--java=*|--launch=*|--arg=*|--channel=*|--token-file=*|--command-style=*|--window=*|--*)
                 ;;
             *)
                 MCCTL_POSITIONALS+=("$word")
@@ -123,6 +123,9 @@ _mcctl() {
         --channel)
             return
             ;;
+        --window)
+            return
+            ;;
         --command-style)
             COMPREPLY=( $(compgen -W "tellraw say broadcast" -- "$current") )
             return
@@ -151,6 +154,14 @@ _mcctl() {
             ;;
         bridge)
             options="--enable --disable --channel --token-file --command-style --announce --no-announce"
+            if [[ $current == --* ]]; then
+                COMPREPLY=( $(compgen -W "$options" -- "$current") )
+            elif ((${#MCCTL_POSITIONALS[@]} == 0)); then
+                COMPREPLY=( $(compgen -W "$(_mcctl_instances)" -- "$current") )
+            fi
+            ;;
+        schedule)
+            options="--weekends --window --enable --disable --clear"
             if [[ $current == --* ]]; then
                 COMPREPLY=( $(compgen -W "$options" -- "$current") )
             elif ((${#MCCTL_POSITIONALS[@]} == 0)); then

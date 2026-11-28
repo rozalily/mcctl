@@ -42,6 +42,8 @@ test("completes existing instances and launch files", async () => {
     await writeFile(path.join(root, "alpha", "start.sh"), "#!/bin/sh\n");
     assert.deepEqual(complete(["mcctl", "status", "a"], { MCCTL_ROOT: root }), ["alpha"]);
     assert.deepEqual(complete(["mcctl", "bridge", "a"], { MCCTL_ROOT: root }), ["alpha"]);
+    assert.deepEqual(complete(["mcctl", "schedule", "a"], { MCCTL_ROOT: root }), ["alpha"]);
+    assert.deepEqual(complete(["mcctl", "schedule", "alpha", "--week"], { MCCTL_ROOT: root }), ["--weekends"]);
     assert.deepEqual(complete(["mcctl", "bridge", "alpha", "--command-style", "s"], { MCCTL_ROOT: root }), ["say"]);
     assert.deepEqual(complete(["mcctl", "bridge", "alpha", "--en"], { MCCTL_ROOT: root }), ["--enable"]);
     assert.deepEqual(

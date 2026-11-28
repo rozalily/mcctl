@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Minecraft schedule (%i)
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=1min
+AccuracySec=5s
+Unit=mcctl-schedule@%i.service
+
+[Install]
+WantedBy=timers.target

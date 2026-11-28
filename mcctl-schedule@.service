@@ -1,0 +1,17 @@
+[Unit]
+Description=Reconcile Minecraft schedule (%i)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/mcctl/node /usr/local/libexec/mcctl/schedule-reconcile.mjs %i
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
