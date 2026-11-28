@@ -40,14 +40,14 @@ individual instance directories remain owned by `minecraft`.
 
 ## Install
 
-Install the core server manager from release `v0.1.0`:
+Install the core server manager from release `v0.2.0`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/rozalily/mcctl/v0.1.0/bootstrap.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/rozalily/mcctl/v0.2.0/bootstrap.sh | sudo bash
 ```
 
 ```bash
-wget -qO- https://raw.githubusercontent.com/rozalily/mcctl/v0.1.0/bootstrap.sh | sudo bash
+wget -qO- https://raw.githubusercontent.com/rozalily/mcctl/v0.2.0/bootstrap.sh | sudo bash
 ```
 
 The bootstrap downloads the source archive into a temporary directory, validates
@@ -70,7 +70,7 @@ The core installer does not install the dashboard. Add it later by rerunning the
 same tagged bootstrap with `--with-dashboard`, then configure and start it:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/rozalily/mcctl/v0.1.0/bootstrap.sh | sudo bash -s -- --with-dashboard
+curl -fsSL https://raw.githubusercontent.com/rozalily/mcctl/v0.2.0/bootstrap.sh | sudo bash -s -- --with-dashboard
 sudoedit /etc/default/mcctl-dashboard
 sudo systemctl enable --now mcctl-dashboard.service
 ```
