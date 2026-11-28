@@ -18,7 +18,7 @@ jobs:
       - name: Run tagged public bootstrap
         run: |
           node_bin=$(command -v node)
-          curl -fsSL https://raw.githubusercontent.com/rozalily/mcctl/v0.1.0/bootstrap.sh |
+          curl -fsSL https://raw.githubusercontent.com/rozalily/mcctl/v0.2.0/bootstrap.sh |
             sudo env MCCTL_NODE="$node_bin" bash
       - name: Verify installation
         run: |
