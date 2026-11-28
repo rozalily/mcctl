@@ -24,16 +24,40 @@ import {
   validatePort,
 } from "./lib/instances.mjs";
 import { queryPlayerCount, readLoggedVersion } from "./lib/minecraft-status.mjs";
+import {
+  WEEKENDS_WINDOW,
+  clearSchedule,
+  nextScheduleTransition,
+  normalizeWindows,
+  readSchedule,
+  scheduleRootFor,
+  scheduleWantsRunning,
+  writeSchedule,
+} from "./lib/schedule.mjs";
 import { resolveSpec } from "./lib/specs.mjs";
 
 const execFileAsync = promisify(execFile);
 const root = process.env.MCCTL_ROOT || "/srv/minecraft";
 const manifestRoot = process.env.MCCTL_MANIFEST_ROOT || manifestRootFor(root);
 const bridgeRoot = process.env.MCCTL_BRIDGE_ROOT || bridgeRootFor(root);
+const scheduleRoot = process.env.MCCTL_SCHEDULE_ROOT || scheduleRootFor(root);
+const systemctlBin = process.env.MCCTL_SYSTEMCTL_BIN || "/usr/bin/systemctl";
 const rendererPluginSource =
   process.env.MCCTL_RENDERER_PLUGIN || path.join(path.dirname(fileURLToPath(import.meta.url)), "bridge/renderer/mcctl-bridge-renderer.jar");
-const booleanOptions = new Set(["accept-eula", "yes", "accept", "reject", "now", "enable", "disable", "announce", "no-announce"]);
-const valueOptions = new Set(["spec", "port", "memory", "java", "launch", "arg", "channel", "token-file", "command-style"]);
+const booleanOptions = new Set([
+  "accept-eula",
+  "yes",
+  "accept",
+  "reject",
+  "now",
+  "enable",
+  "disable",
+  "announce",
+  "no-announce",
+  "weekends",
+  "clear",
+]);
+const valueOptions = new Set(["spec", "port", "memory", "java", "launch", "arg", "channel", "token-file", "command-style", "window"]);
 
 const usage = `mcctl — Minecraft server instance manager
 
@@ -43,6 +67,7 @@ Usage:
   mcctl resolve SPEC
   mcctl doctor NAME
   mcctl bridge NAME [options]
+  mcctl schedule NAME [options]
   mcctl list
   mcctl eula NAME --accept|--reject
   mcctl enable NAME [--now]
@@ -80,6 +105,13 @@ Bridge options:
   --command-style MODE tellraw (modern), say (Beta), or broadcast (Bukkit)
   --announce           Announce bridge start/stop in Discord
   --no-announce        Do not announce bridge start/stop
+
+Schedule options:
+  --weekends           Run from Saturday 00:00 through Monday 00:00
+  --window RANGE       Repeatable host-local window, e.g. 'Fri 18:00-Mon 00:00'
+  --enable             Enable an existing schedule
+  --disable            Disable without deleting schedule configuration
+  --clear              Disable and delete schedule configuration
 `;
 
 export function parseArguments(tokens) {
@@ -480,6 +512,76 @@ async function bridgeCommand(parsed) {
   if (requestedChange) console.log(`  Apply        mcctl restart ${name}`);
 }
 
+async function unitState(action, unit) {
+  try {
+    const { stdout } = await execFileAsync(systemctlBin, [action, unit], { maxBuffer: 64 * 1024 });
+    return stdout.trim() || (action === "is-active" ? "active" : "enabled");
+  } catch (error) {
+    return error.stdout?.trim() || (action === "is-active" ? "inactive" : "disabled");
+  }
+}
+
+async function restoreBootState(config, name) {
+  if (config?.restoreUnitEnabled) await execFileAsync(systemctlBin, ["enable", `minecraft@${name}.service`], { maxBuffer: 1024 * 1024 });
+}
+
+async function scheduleCommand(parsed) {
+  ensureKnownOptions(parsed, ["weekends", "window", "enable", "disable", "clear"]);
+  requirePositionalCount(parsed, 1, 1, "schedule NAME [options]");
+  const name = validateInstanceName(parsed.positional[0]);
+  await readManifest(path.join(root, name), manifestRoot);
+  const customWindows = parsed.all("window");
+  if (parsed.has("weekends") && customWindows.length) throw new Error("Specify --weekends or --window, not both.");
+  if (parsed.has("disable") && parsed.has("enable")) throw new Error("Specify --enable or --disable, not both.");
+  if (parsed.has("clear") && (parsed.has("enable") || parsed.has("disable") || parsed.has("weekends") || customWindows.length)) {
+    throw new Error("--clear cannot be combined with schedule changes.");
+  }
+  if (parsed.has("disable") && (parsed.has("weekends") || customWindows.length)) {
+    throw new Error("--disable cannot be combined with schedule windows.");
+  }
+
+  let config = await readSchedule(name, scheduleRoot);
+  const requestedWindows = parsed.has("weekends") ? [WEEKENDS_WINDOW] : customWindows;
+  if (requestedWindows.length) {
+    const report = await doctorInstance({ root, name, manifestRoot });
+    if (!report.ok) throw new Error(`Doctor checks failed for ${name}.`);
+    if (!report.eulaAccepted) throw new Error(`EULA is not accepted. Run: mcctl eula ${name} --accept`);
+    const windows = normalizeWindows(requestedWindows).map(({ start, end }) => ({ start, end }));
+    const restoreUnitEnabled = config?.restoreUnitEnabled ?? (await unitState("is-enabled", `minecraft@${name}.service`)) === "enabled";
+    config = await writeSchedule({ name, windows, restoreUnitEnabled, scheduleRoot });
+  }
+
+  const timer = `mcctl-schedule@${name}.timer`;
+  const reconcile = `mcctl-schedule@${name}.service`;
+  if (parsed.has("clear")) {
+    await execFileAsync(systemctlBin, ["disable", "--now", timer], { maxBuffer: 1024 * 1024 }).catch(() => undefined);
+    await restoreBootState(config, name);
+    await clearSchedule(name, scheduleRoot);
+    config = null;
+  } else if (parsed.has("disable")) {
+    await execFileAsync(systemctlBin, ["disable", "--now", timer], { maxBuffer: 1024 * 1024 });
+    await restoreBootState(config, name);
+  } else if (requestedWindows.length || parsed.has("enable")) {
+    if (!config) throw new Error(`No schedule configured for ${name}.`);
+    await execFileAsync(systemctlBin, ["disable", `minecraft@${name}.service`], { maxBuffer: 1024 * 1024 });
+    await execFileAsync(systemctlBin, ["enable", "--now", timer], { maxBuffer: 1024 * 1024 });
+    await execFileAsync(systemctlBin, ["start", reconcile], { maxBuffer: 1024 * 1024 });
+  }
+
+  const enabled = (await unitState("is-enabled", timer)) === "enabled";
+  console.log(`${name} schedule`);
+  console.log(`  Enabled   ${enabled ? "yes" : "no"}`);
+  console.log(`  Timezone  ${Intl.DateTimeFormat().resolvedOptions().timeZone || "host local"}`);
+  if (config) {
+    for (const window of config.windows) console.log(`  Window    ${window.start} → ${window.end}`);
+    console.log(`  Desired   ${scheduleWantsRunning(config) ? "running" : "stopped"}`);
+    const transition = nextScheduleTransition(config);
+    if (transition) console.log(`  Next      ${transition.toLocaleString()}`);
+  } else {
+    console.log("  Window    not configured");
+  }
+}
+
 async function listCommand(parsed) {
   ensureKnownOptions(parsed, []);
   requirePositionalCount(parsed, 0, 0, "list");
@@ -621,6 +723,8 @@ async function main() {
       return doctorCommand(parsed);
     case "bridge":
       return bridgeCommand(parsed);
+    case "schedule":
+      return scheduleCommand(parsed);
     case "list":
       return listCommand(parsed);
     case "eula":

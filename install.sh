@@ -125,7 +125,9 @@ main() {
     install -m 0644 "$source_dir/lib/bridge-config.mjs" /usr/local/libexec/mcctl/lib/bridge-config.mjs
     install -m 0644 "$source_dir/lib/instances.mjs" /usr/local/libexec/mcctl/lib/instances.mjs
     install -m 0644 "$source_dir/lib/minecraft-status.mjs" /usr/local/libexec/mcctl/lib/minecraft-status.mjs
+    install -m 0644 "$source_dir/lib/schedule.mjs" /usr/local/libexec/mcctl/lib/schedule.mjs
     install -m 0644 "$source_dir/lib/specs.mjs" /usr/local/libexec/mcctl/lib/specs.mjs
+    install -m 0644 "$source_dir/schedule-reconcile.mjs" /usr/local/libexec/mcctl/schedule-reconcile.mjs
     install -m 0644 "$source_dir/bridge/"*.mjs /usr/local/libexec/mcctl/bridge/
     install -m 0644 "$source_dir/bridge/renderer/mcctl-bridge-renderer.jar" /usr/local/libexec/mcctl/bridge/renderer/
     if [[ ! -x /usr/local/libexec/mcctl/node ]] || ! cmp -s "$node_bin" /usr/local/libexec/mcctl/node; then
@@ -138,11 +140,14 @@ main() {
     install -m 0755 "$source_dir/minecraft-stop" /usr/local/libexec/minecraft-stop
     install -m 0755 "$source_dir/minecraft-console" /usr/local/bin/minecraft-console
     install -m 0644 "$source_dir/minecraft@.service" /etc/systemd/system/minecraft@.service
+    install -m 0644 "$source_dir/mcctl-schedule@.service" /etc/systemd/system/mcctl-schedule@.service
+    install -m 0644 "$source_dir/mcctl-schedule@.timer" /etc/systemd/system/mcctl-schedule@.timer
 
     install -d -o root -g minecraft -m 0750 /srv/minecraft
     install -d -o root -g root -m 0755 /etc/mcctl
     install -d -o root -g minecraft -m 2750 /etc/mcctl/instances
     install -d -o root -g minecraft -m 2750 /etc/mcctl/bridges
+    install -d -o root -g minecraft -m 2750 /etc/mcctl/schedules
     install -d -m 0755 /etc/bash_completion.d
     install -m 0644 "$source_dir/completions/mcctl.bash" /etc/bash_completion.d/mcctl
 
